@@ -1,7 +1,7 @@
 {
   "name": "Bebê Brinca",
   "short_name": "Bebê Brinca",
-  "description": "Brincadeiras educativas para bebês: animais, bolhas, pintura, música e esconde-esconde.",
+  "description": "Brincadeiras educativas para bebês: bolhas, pintura, música e derrubar torres.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

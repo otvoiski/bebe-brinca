@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="roxo">#7C4DFF</color>
+    <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/roxo</item>
+        <item name="android:colorPrimary">@color/roxo</item>
+        <item name="android:colorAccent">@color/roxo</item>
+    </style>
+</resources>

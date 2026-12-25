@@ -2,18 +2,12 @@
 
 const $app = document.getElementById('app');
 const HOLD_MS = 1500;
+// Dentro do app Android existe esta ponte (ver android/): voz do tablet e tela travada.
+const tablet = window.Tablet || null;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-function shuffle(arr) {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 function el(tag, cls, html) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -25,37 +19,6 @@ function restart(node, cls) {
   void node.offsetWidth;
   node.classList.add(cls);
 }
-
-/* ---------- Conteúdo ---------- */
-// id = nome do arquivo em sons/ (som real do bicho; se faltar, a voz imita o som)
-const ANIMAIS = [
-  { id: 'vaca', e: '🐮', a: 'a', n: 'vaca', s: 'muuu' },
-  { id: 'cachorro', e: '🐶', a: 'o', n: 'cachorro', s: 'au au' },
-  { id: 'gato', e: '🐱', a: 'o', n: 'gato', s: 'miau' },
-  { id: 'porco', e: '🐷', a: 'o', n: 'porquinho', s: 'óinc óinc' },
-  { id: 'galinha', e: '🐔', a: 'a', n: 'galinha', s: 'có có có' },
-  { id: 'pato', e: '🦆', a: 'o', n: 'pato', s: 'quá quá' },
-  { id: 'ovelha', e: '🐑', a: 'a', n: 'ovelha', s: 'mééé' },
-  { id: 'cavalo', e: '🐴', a: 'o', n: 'cavalo', s: 'iiirrí' },
-  { id: 'leao', e: '🦁', a: 'o', n: 'leão', s: 'roooar' },
-  { id: 'sapo', e: '🐸', a: 'o', n: 'sapo', s: 'croac croac' },
-  { id: 'abelha', e: '🐝', a: 'a', n: 'abelha', s: 'zzzzz' },
-  { id: 'macaco', e: '🐵', a: 'o', n: 'macaco', s: 'uh uh ah ah' },
-  { id: 'elefante', e: '🐘', a: 'o', n: 'elefante', s: 'fuuuum' },
-  { id: 'cobra', e: '🐍', a: 'a', n: 'cobra', s: 'sssss' },
-  { id: 'coruja', e: '🦉', a: 'a', n: 'coruja', s: 'uh uuuh' },
-  { id: 'rato', e: '🐭', a: 'o', n: 'ratinho', s: 'quiii quiii' },
-];
-const OBJETOS = [
-  { e: '👶', a: 'o', n: 'bebê' },
-  { e: '🧸', a: 'o', n: 'ursinho' },
-  { e: '⚽', a: 'a', n: 'bola' },
-  { e: '🚗', a: 'o', n: 'carro' },
-  { e: '🍌', a: 'a', n: 'banana' },
-  { e: '🎈', a: 'o', n: 'balão' },
-];
-const animalFala = x => `${cap(x.a)} ${x.n} faz ${x.s}!`;
-const nomeFala = x => `${cap(x.a)} ${x.n}!`;
 
 /* ---------- Som (sintetizado, funciona sem internet) ---------- */
 let ac, master;
@@ -123,44 +86,6 @@ const sfx = {
   },
 };
 
-/* ---------- Sons reais dos animais (arquivos em sons/) ---------- */
-const sons = new Map(); // id -> Promise enquanto carrega, depois AudioBuffer ou null
-let somAtual = null;
-function carregarSom(id) {
-  if (!sons.has(id)) {
-    sons.set(id, fetch(`sons/${id}.mp3`)
-      .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-      .then(b => audio().decodeAudioData(b))
-      .then(buf => { sons.set(id, buf); return buf; })
-      .catch(() => { sons.set(id, null); return null; }));
-  }
-  return sons.get(id);
-}
-// Toca o som do bicho e devolve quantos segundos ele dura (0 = não tinha som).
-function tocarSom(id) {
-  const buf = sons.get(id);
-  if (!(buf instanceof AudioBuffer)) return 0;
-  pararSom();
-  const src = audio().createBufferSource();
-  src.buffer = buf;
-  src.connect(master);
-  src.start();
-  somAtual = src;
-  return buf.duration;
-}
-function pararSom() {
-  if (somAtual) try { somAtual.stop(); } catch (_) { /* já parou */ }
-  somAtual = null;
-}
-// Som real + nome falado logo depois; sem arquivo, a voz imita o bicho.
-function falarAnimal(x, achou = false) {
-  const nome = achou ? `Achou ${x.a} ${x.n}!` : nomeFala(x);
-  const dur = x.id ? tocarSom(x.id) : 0;
-  if (dur) say(nome, dur * 1000);
-  else if (!x.s) say(nome);
-  else say(achou ? `${nome} ${cap(x.s)}!` : animalFala(x));
-}
-
 /* ---------- Voz (fala o nome das coisas em português) ---------- */
 const fala = { voice: null, last: '', at: 0, timer: 0 };
 function pickVoice() {
@@ -171,15 +96,20 @@ if ('speechSynthesis' in window) {
   pickVoice();
   speechSynthesis.addEventListener('voiceschanged', pickVoice);
 }
+function calar() {
+  clearTimeout(fala.timer);
+  if (tablet) tablet.calar();
+  else if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
 function say(text, delay = 0) {
-  if (!('speechSynthesis' in window)) return;
+  if (!tablet && !('speechSynthesis' in window)) return;
   const now = Date.now();
   if (text === fala.last && now - fala.at < 1200) return;
   fala.last = text;
   fala.at = now;
-  clearTimeout(fala.timer);
-  speechSynthesis.cancel();
+  calar();
   fala.timer = setTimeout(() => {
+    if (tablet) { tablet.falar(text); return; }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'pt-BR';
     if (fala.voice) u.voice = fala.voice;
@@ -231,9 +161,7 @@ let cleanup = null;
 function show(build) {
   if (cleanup) cleanup();
   cleanup = null;
-  clearTimeout(fala.timer);
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  pararSom();
+  calar();
   $app.innerHTML = '';
   liveParticles = 0;
   const s = el('div', 'screen');
@@ -241,23 +169,44 @@ function show(build) {
   cleanup = build(s) || null;
 }
 
-// O bebê só toca; para sair do jogo o adulto precisa SEGURAR a casinha.
-function homeButton(screen) {
-  const b = el('button', 'home',
-    '<svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="44"/><circle class="ring" cx="50" cy="50" r="44"/></svg><span>🏠</span>');
+// O bebê só toca; o que é do adulto precisa ser SEGURADO.
+function holdButton(screen, cls, icone, ms, aoSegurar) {
+  const b = el('button', 'segurar ' + cls,
+    `<svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="44"/><circle class="ring" cx="50" cy="50" r="44"/></svg><span>${icone}</span>`);
+  b.style.setProperty('--hold', ms + 'ms');
   let timer = 0;
   const stop = () => { b.classList.remove('holding'); clearTimeout(timer); };
   b.addEventListener('pointerdown', e => {
     e.stopPropagation();
+    stop();
     b.classList.add('holding');
-    timer = setTimeout(() => show(menu), HOLD_MS);
+    timer = setTimeout(() => { stop(); aoSegurar(); }, ms);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, stop));
   screen.appendChild(b);
 }
+const homeButton = screen => holdButton(screen, 'home', '🏠', HOLD_MS, () => show(menu));
+
+// Saída do app no tablet: segurar o cadeado e responder uma continha.
+function perguntaAdulto(s) {
+  s.querySelector('.adulto')?.remove();
+  const a = Math.floor(rand(3, 10)), b = Math.floor(rand(3, 10)), certa = a + b;
+  const erradas = [-3, -2, -1, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, 3).map(d => certa + d);
+  const box = el('div', 'adulto', `<div class="caixa"><p>Só para adultos</p><h2>${a} + ${b} = ?</h2><div class="opcoes"></div></div>`);
+  const fechar = () => { clearTimeout(timer); box.remove(); };
+  const timer = setTimeout(fechar, 10000);
+  [certa, ...erradas].sort((x, y) => x - y).forEach(n => {
+    const o = el('button', '', String(n));
+    o.addEventListener('click', () => { fechar(); if (n === certa) tablet.sair(); });
+    box.querySelector('.opcoes').appendChild(o);
+  });
+  box.addEventListener('click', e => { if (e.target === box) fechar(); });
+  s.appendChild(box);
+}
 
 function enterAppMode() {
   audio();
+  if (tablet) return; // o app Android já cuida de tela cheia, orientação e botão voltar
   const de = document.documentElement;
   if (!document.fullscreenElement && de.requestFullscreen) {
     de.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -291,12 +240,9 @@ function start(s) {
 }
 
 const JOGOS = [
-  { e: '🐮', nome: 'Animais', cor: '#ff7043', fn: () => animais },
   { e: '🫧', nome: 'Bolhas', cor: '#29b6f6', fn: () => bolhas },
   { e: '🎨', nome: 'Pintar', cor: '#ab47bc', fn: () => pintar },
   { e: '🎹', nome: 'Música', cor: '#66bb6a', fn: () => musica },
-  { e: '🙈', nome: 'Cadê?', cor: '#ffb300', fn: () => cade },
-  { e: '🚗', nome: 'Carrinho', cor: '#5c6bc0', fn: () => carrinho },
   { e: '💥', nome: 'Derruba', cor: '#ef5350', fn: () => derruba },
 ];
 
@@ -308,7 +254,8 @@ function menu(s) {
     <div class="nuvem emoji" style="top:24vmin;animation-duration:95s;animation-delay:-60s">☁️</div>
     <h1>Vamos brincar!</h1>
     <div class="jogos"></div>
-    <p class="dica">Para voltar ao menu durante o jogo, segure a 🏠 por 2 segundos.</p>`;
+    <p class="dica">Para voltar ao menu durante o jogo, segure a 🏠 por 2 segundos.${tablet ? ' Para sair do app, segure o 🔒.' : ''}</p>`;
+  if (tablet) holdButton(s, 'sair', '🔒', 3000, () => perguntaAdulto(s));
   const box = s.querySelector('.jogos');
   let indo = false;
   JOGOS.forEach((j, i) => {
@@ -321,67 +268,14 @@ function menu(s) {
       enterAppMode();
       b.classList.add('hit');
       sfx.boing();
-      say(j.nome.replace('?', ''));
+      say(j.nome);
       setTimeout(() => show(j.fn()), 450);
     });
     box.appendChild(b);
   });
 }
 
-/* ---------- Jogo 1: Animais (vocabulário + sons dos bichos) ---------- */
-function animais(s) {
-  s.classList.add('g-animais');
-  homeButton(s);
-  const grid = el('div', 'grid');
-  const again = el('button', 'again', '🔄');
-  s.append(grid, again);
-  const CORES = ['#ffcdd2', '#c8e6c9', '#bbdefb', '#fff9c4', '#e1bee7', '#ffe0b2'];
-  ANIMAIS.forEach(a => carregarSom(a.id));
-  let ultimoToque = Date.now();
-
-  function fill() {
-    grid.innerHTML = '';
-    shuffle(ANIMAIS).slice(0, 6).forEach((a, i) => {
-      const c = el('button', 'card', `<span class="emoji">${a.e}</span><b>${cap(a.n)}</b>`);
-      c.style.background = CORES[i];
-      c.style.animationDelay = i * 60 + 'ms';
-      c.addEventListener('pointerdown', e => {
-        ultimoToque = Date.now();
-        c.classList.remove('chama');
-        restart(c, 'hit');
-        burst(s, e.clientX, e.clientY, ['⭐', '💛', '✨', a.e], 8);
-        balao(c, cap(a.s) + '!');
-        falarAnimal(a);
-      });
-      grid.appendChild(c);
-    });
-  }
-  again.addEventListener('pointerdown', e => {
-    e.stopPropagation();
-    ultimoToque = Date.now();
-    sfx.whoosh();
-    fill();
-  });
-  fill();
-  say('Toque nos bichinhos!');
-
-  // Se ninguém toca por um tempo, um bichinho se mexe chamando o bebê.
-  const convite = setInterval(() => {
-    if (Date.now() - ultimoToque < 4000) return;
-    restart(pick([...grid.children]), 'chama');
-  }, 2500);
-  return () => clearInterval(convite);
-}
-
-// Balão de fala com o som do bicho ("Muuu!") em cima do card.
-function balao(card, texto) {
-  card.querySelector('.balao')?.remove();
-  const b = el('span', 'balao', texto);
-  b.addEventListener('animationend', () => b.remove());
-  card.appendChild(b);
-}
-
-/* ---------- Jogo 2: Bolhas (coordenação olho-mão) ---------- */
+/* ---------- Jogo 1: Bolhas (coordenação olho-mão) ---------- */
 function bolhas(s) {
   s.classList.add('g-bolhas');
   s.innerHTML = `
@@ -460,7 +354,7 @@ function bolhas(s) {
   return () => cancelAnimationFrame(raf);
 }
 
-/* ---------- Jogo 3: Pintar com o dedo (cores) ---------- */
+/* ---------- Jogo 2: Pintar com o dedo (cores) ---------- */
 function pintar(s) {
   s.classList.add('g-pintar');
   const cv = el('canvas');
@@ -573,7 +467,7 @@ function pintar(s) {
   };
 }
 
-/* ---------- Jogo 4: Xilofone (música e causa-efeito) ---------- */
+/* ---------- Jogo 3: Xilofone (música e causa-efeito) ---------- */
 function musica(s) {
   s.classList.add('g-musica');
   homeButton(s);
@@ -625,219 +519,7 @@ function musica(s) {
   s.addEventListener('pointercancel', end);
 }
 
-/* ---------- Jogo 5: Cadê? Achou! (permanência do objeto) ---------- */
-function cade(s) {
-  s.classList.add('g-cade');
-  homeButton(s);
-  const ITENS = [...ANIMAIS, ...OBJETOS];
-  ITENS.forEach(x => x.id && carregarSom(x.id));
-  const CORES = ['#ef5350', '#42a5f5', '#66bb6a'];
-  const portas = el('div', 'portas');
-  s.appendChild(portas);
-  const timers = new Set();
-  const later = (fn, ms) => {
-    const t = setTimeout(() => { timers.delete(t); fn(); }, ms);
-    timers.add(t);
-    return t;
-  };
-  const cancel = t => { clearTimeout(t); timers.delete(t); };
-  const atrasDasCortinas = new Set(); // evita o mesmo bicho em duas cortinas
-
-  CORES.forEach(c => {
-    const w = el('div', 'porta-wrap', '<div class="atras"><span></span></div><div class="porta">?</div>');
-    w.querySelector('.porta').style.setProperty('--c', c);
-    const span = w.querySelector('.atras span');
-    // fechada -> aberta -> fechando -> fechada. Só troca o bicho com a cortina toda fechada.
-    let item = null, estado = 'fechada', fechar = 0;
-    const novo = () => {
-      const antes = item;
-      atrasDasCortinas.delete(antes);
-      item = pick(ITENS.filter(x => x !== antes && !atrasDasCortinas.has(x)));
-      atrasDasCortinas.add(item);
-      span.textContent = item.e;
-    };
-    const fecharCortina = () => {
-      estado = 'fechando';
-      w.classList.remove('aberta');
-      later(() => { novo(); estado = 'fechada'; }, 700);
-    };
-    const agendarFechar = () => { cancel(fechar); fechar = later(fecharCortina, 4000); };
-    novo();
-
-    w.addEventListener('pointerdown', e => {
-      if (estado === 'fechando') { sfx.tap(); return; }
-      if (estado === 'aberta') {
-        restart(span, 'jump');
-        falarAnimal(item);
-        agendarFechar();
-        return;
-      }
-      estado = 'aberta';
-      w.classList.add('aberta');
-      sfx.tada();
-      burst(s, e.clientX, e.clientY, ['⭐', '🎉', '✨', '💛'], 10);
-      later(() => falarAnimal(item, true), 350);
-      agendarFechar();
-    });
-    portas.appendChild(w);
-  });
-  return () => timers.forEach(clearTimeout);
-}
-
-/* ---------- Jogo 6: Carrinho (causa-efeito, espaço "aqui/lá", lugares) ---------- */
-function carrinho(s) {
-  s.classList.add('g-carro');
-  s.innerHTML = `
-    <svg class="estrada" viewBox="0 0 100 100" preserveAspectRatio="none">
-      <path d="M-5 60 C 15 35, 35 80, 55 55 S 85 30, 105 50"/>
-      <path class="faixa" d="M-5 60 C 15 35, 35 80, 55 55 S 85 30, 105 50"/>
-    </svg>`;
-  homeButton(s);
-
-  const LUGARES = [
-    { e: '🏠', a: 'a', n: 'casa', x: 0.2, y: 0.3 },
-    { e: '🏫', a: 'a', n: 'escola', x: 0.52, y: 0.24 },
-    { e: '🌳', a: 'a', n: 'árvore', x: 0.84, y: 0.26 },
-    { id: 'vaca', e: '🐮', a: 'a', n: 'vaca', s: 'muuu', x: 0.16, y: 0.82 },
-    { e: '🎡', a: 'o', n: 'parque', x: 0.5, y: 0.86 },
-    { id: 'cachorro', e: '🐶', a: 'o', n: 'cachorro', s: 'au au', x: 0.84, y: 0.8 },
-  ];
-  LUGARES.forEach(l => {
-    if (l.id) carregarSom(l.id);
-    l.el = el('div', 'lugar', `<span class="emoji">${l.e}</span>`);
-    l.el.style.left = l.x * 100 + '%';
-    l.el.style.top = l.y * 100 + '%';
-    s.appendChild(l.el);
-  });
-
-  // O emoji dos veículos olha para a esquerda; vira quando anda para a direita.
-  const VEICULOS = [
-    { e: '🚗', a: 'o', n: 'carro', som: 'buzina' },
-    { e: '🚌', a: 'o', n: 'ônibus', som: 'buzina' },
-    { e: '🚒', a: 'o', n: 'caminhão de bombeiro', som: 'sirene' },
-    { e: '🚜', a: 'o', n: 'trator', som: 'buzina' },
-    { e: '🚑', a: 'a', n: 'ambulância', som: 'sirene' },
-  ];
-  let vi = 0;
-  const carro = el('div', 'carro', '<div class="flip"><span class="v emoji"></span></div>');
-  const flip = carro.firstChild, v = flip.firstChild;
-  v.textContent = VEICULOS[vi].e;
-  s.appendChild(carro);
-  const alvoEl = el('div', 'alvo');
-
-  const vmin = () => Math.min(s.clientWidth, s.clientHeight) / 100;
-  const pos = { x: s.clientWidth * 0.5, y: s.clientHeight * 0.6 };
-  let alvo = null, rastro = 0, ultimoToque = Date.now(), raf = 0, last = performance.now();
-
-  // Motor: um ronco grave que só aparece enquanto o carro anda.
-  const a = audio();
-  const motor = a.createOscillator(), filtro = a.createBiquadFilter(), ronco = a.createGain();
-  motor.type = 'sawtooth';
-  motor.frequency.value = 55;
-  filtro.type = 'lowpass';
-  filtro.frequency.value = 380;
-  ronco.gain.value = 0;
-  motor.connect(filtro); filtro.connect(ronco); ronco.connect(master);
-  motor.start();
-
-  function buzinar(veiculo) {
-    if (veiculo.som === 'sirene') {
-      [0, 0.45].forEach(d => {
-        tone(650, { dur: 0.22, to: 950, vol: 0.14, delay: d, type: 'triangle' });
-        tone(950, { dur: 0.22, to: 650, vol: 0.14, delay: d + 0.22, type: 'triangle' });
-      });
-    } else {
-      tone(420, { dur: 0.14, type: 'square', vol: 0.12 });
-      tone(420, { dur: 0.18, type: 'square', vol: 0.12, delay: 0.2 });
-    }
-  }
-
-  function chegou() {
-    alvoEl.remove();
-    const r = 16 * vmin();
-    const perto = LUGARES.find(l =>
-      Math.hypot(l.x * s.clientWidth - pos.x, l.y * s.clientHeight - pos.y) < r);
-    if (!perto) { sfx.boing(); return; }
-    restart(perto.el, 'hit');
-    burst(s, perto.x * s.clientWidth, perto.y * s.clientHeight, ['⭐', '✨', '💛'], 8);
-    if (perto.id) falarAnimal(perto);
-    else { sfx.tada(); say(`Chegamos ${perto.a === 'a' ? 'na' : 'no'} ${perto.n}!`); }
-  }
-
-  function loop(t) {
-    const dt = Math.min(0.05, (t - last) / 1000);
-    last = t;
-    let velocidade = 0;
-    if (alvo) {
-      const dx = alvo.x - pos.x, dy = alvo.y - pos.y, d = Math.hypot(dx, dy);
-      if (d < 3) {
-        pos.x = alvo.x; pos.y = alvo.y;
-        alvo = null;
-        carro.classList.remove('andando');
-        chegou();
-      } else {
-        velocidade = Math.min(520, 90 + d * 3); // freia perto do destino
-        const passo = Math.min(d, velocidade * dt);
-        pos.x += dx / d * passo;
-        pos.y += dy / d * passo;
-        if (Math.abs(dx) > 2) flip.style.setProperty('--f', dx > 0 ? -1 : 1);
-        rastro += passo;
-        if (rastro > 90) {
-          rastro = 0;
-          const atras = dx > 0 ? -7 : 7;
-          burst(s, pos.x + atras * vmin(), pos.y - 2 * vmin(), ['💨'], 1, 25);
-        }
-      }
-    }
-    ronco.gain.setTargetAtTime(velocidade ? 0.07 : 0, a.currentTime, 0.08);
-    motor.frequency.setTargetAtTime(55 + velocidade * 0.12, a.currentTime, 0.1);
-    carro.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
-    raf = requestAnimationFrame(loop);
-  }
-  raf = requestAnimationFrame(loop);
-
-  s.addEventListener('pointerdown', e => {
-    ultimoToque = Date.now();
-    const m = 9 * vmin();
-    alvo = {
-      x: Math.min(s.clientWidth - m, Math.max(m, e.clientX)),
-      y: Math.min(s.clientHeight - 2 * vmin(), Math.max(18 * vmin(), e.clientY)),
-    };
-    alvoEl.style.left = alvo.x + 'px';
-    alvoEl.style.top = alvo.y + 'px';
-    s.appendChild(alvoEl);
-    carro.classList.add('andando');
-    sfx.tap();
-  });
-
-  // Tocar no carrinho: buzina e troca de veículo.
-  v.addEventListener('pointerdown', e => {
-    e.stopPropagation();
-    ultimoToque = Date.now();
-    vi = (vi + 1) % VEICULOS.length;
-    const novo = VEICULOS[vi];
-    v.textContent = novo.e;
-    restart(v, 'hit');
-    buzinar(novo);
-    say(`${cap(novo.a)} ${novo.n}!`, 500);
-  });
-
-  say('Toque para o carrinho andar!');
-  const convite = setInterval(() => {
-    if (Date.now() - ultimoToque < 5000 || alvo) return;
-    restart(v, 'hit');
-    buzinar(VEICULOS[vi]);
-  }, 5000);
-
-  return () => {
-    cancelAnimationFrame(raf);
-    clearInterval(convite);
-    ronco.gain.setTargetAtTime(0, a.currentTime, 0.05);
-    motor.stop(a.currentTime + 0.3);
-  };
-}
-
-/* ---------- Jogo 7: Derruba! (canhão; causa-efeito, persistência) ---------- */
+/* ---------- Jogo 4: Derruba! (canhão; causa-efeito, persistência) ---------- */
 // Torre de cubinhos no centro e canhão "de frente" embaixo: a bola voa para dentro
 // da tela e explode no ponto tocado, espalhando os cubos. Caiu tudo -> torre nova.
 const TORRES = [
@@ -1110,12 +792,15 @@ function derruba(s) {
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
-// Segura o botão "voltar" do Android dentro do app.
-history.pushState(null, '', location.href);
-window.addEventListener('popstate', () => history.pushState(null, '', location.href));
+if (!tablet) {
+  // Segura o botão "voltar" do Android quando roda no navegador.
+  history.pushState(null, '', location.href);
+  window.addEventListener('popstate', () => history.pushState(null, '', location.href));
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
 }
 
-show(start);
+// No app o som é liberado sem toque, então abre direto no menu.
+show(tablet ? menu : start);
