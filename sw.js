@@ -1,10 +1,15 @@
 // Guarda todos os arquivos no aparelho para o app funcionar sem internet.
-const CACHE = 'bebe-brinca-v5';
+const CACHE = 'bebe-brinca-v6';
 const FILES = [
   './',
   'index.html',
   'style.css',
-  'app.js',
+  'js/base.js',
+  'js/bolhas.js',
+  'js/pintar.js',
+  'js/musica.js',
+  'js/derruba.js',
+  'js/menu.js',
   'lib/matter.min.js',
   'manifest.webmanifest',
   'icons/icon-192.png',

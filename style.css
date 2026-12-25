@@ -23,19 +23,13 @@ html, body {
 
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; outline: none; }
 
-.emoji, .p, .bubble span, .segurar span, .clear {
+.emoji, .segurar span, .redondo {
   font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
   line-height: 1;
 }
 
 @keyframes pop-in { from { transform: scale(0); } 70% { transform: scale(1.08); } to { transform: scale(1); } }
 @keyframes pulse { 50% { transform: scale(1.08); } }
-@keyframes jump {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.35) rotate(-8deg); }
-  60% { transform: scale(.95) rotate(6deg); }
-  100% { transform: scale(1); }
-}
 
 /* ---------- Tela inicial ---------- */
 .start {
@@ -101,91 +95,28 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .opcoes { display: flex; gap: 3vmin; }
 .opcoes button { width: 15vmin; height: 15vmin; border-radius: 3vmin; background: #7c4dff; color: #fff; font-size: 6vmin; }
 
-/* ---------- Efeitos ---------- */
-.p {
-  position: absolute; z-index: 40; pointer-events: none;
-  font-size: var(--s, 40px);
-  animation: fly .9s cubic-bezier(.2,.7,.3,1) forwards;
-}
-.p.dot { width: var(--s); height: var(--s); border-radius: 50%; }
-.p.nota { font-family: system-ui, sans-serif; font-weight: 900; -webkit-text-stroke: .7vmin #fff; paint-order: stroke fill; }
-.p.up { animation: up 1.6s ease-out forwards; }
-@keyframes fly {
-  0% { transform: translate(-50%,-50%) scale(.3); opacity: 1; }
-  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--r)); opacity: 0; }
-}
-@keyframes up {
-  0% { transform: translate(-50%,-50%) scale(.5); opacity: 1; }
-  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% - 45vh)) scale(1.4) rotate(var(--r)); opacity: 0; }
-}
-.ripple {
-  position: absolute; z-index: 30; pointer-events: none;
-  width: 20vmin; height: 20vmin; border-radius: 50%;
-  border: 1vmin solid rgba(255,255,255,.8);
-  transform: translate(-50%,-50%) scale(.2);
-  animation: ripple .6s ease-out forwards;
-}
-@keyframes ripple { to { transform: translate(-50%,-50%) scale(1.3); opacity: 0; } }
-
-/* ---------- Bolhas ---------- */
-.g-bolhas { background: linear-gradient(#38bdf8, #1d4ed8 85%, #fcd34d 85%, #f59e0b); }
-.g-bolhas .fundo { position: absolute; bottom: 9vh; font-size: 14vmin; pointer-events: none; opacity: .95; }
-.bubble {
-  position: absolute; left: 0; top: 0; z-index: 10;
-  border-radius: 50%;
+/* ---------- Jogos ---------- */
+.palco { position: absolute; inset: 0; width: 100%; height: 100%; }
+.redondo {
+  width: 12vmin; height: 12vmin; border-radius: 50%; font-size: 6.5vmin;
   display: grid; place-items: center;
-  background:
-    radial-gradient(circle at 30% 28%, rgba(255,255,255,.95) 0 7%, transparent 8%),
-    radial-gradient(circle at 50% 50%, hsla(var(--h),90%,80%,.12) 50%, hsla(var(--h),95%,70%,.5) 72%, hsla(calc(var(--h) + 70),95%,85%,.9) 100%);
-  box-shadow: inset 0 0 2vmin rgba(255,255,255,.45);
-  will-change: transform;
+  background: rgba(255,255,255,.6);
+  box-shadow: 0 .8vmin 0 rgba(0,0,0,.14);
+  transition: transform .15s, background .15s;
 }
-.bubble span { pointer-events: none; }
-.bubble.popped { animation: popped .25s forwards; pointer-events: none; }
-@keyframes popped { to { scale: 1.5; opacity: 0; } }
+.redondo:active { transform: scale(.88); }
+.redondo.on { background: #fff; transform: scale(1.12); box-shadow: 0 0 0 .9vmin #ffd23f; }
+.barra { position: absolute; top: 2.5vmin; right: 3vmin; z-index: 50; display: flex; gap: 3vmin; }
+.barra .cancao { margin-left: 3vmin; }
 
-/* ---------- Pintar ---------- */
-.g-pintar { background: #fff; }
-.g-pintar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.g-pintar canvas.wipe { animation: wipe .45s ease-in forwards; }
-@keyframes wipe { to { opacity: 0; transform: scale(.9); } }
-.g-pintar .home { background: rgba(0,0,0,.08); }
-.palette {
+.g-pintar .segurar, .g-pintar .redondo { background: #efe9f7; }
+.g-pintar .redondo { position: absolute; left: 2.5vmin; z-index: 20; }
+.g-pintar .b1 { bottom: 18vmin; }
+.g-pintar .b2 { bottom: 3vmin; }
+.paleta {
   position: absolute; right: 1.5vmin; top: 50%; transform: translateY(-50%); z-index: 20;
-  display: flex; flex-direction: column; align-items: center; gap: 1.4vmin;
-  background: rgba(0,0,0,.06); padding: 1.6vmin; border-radius: 6vmin;
+  display: flex; flex-direction: column; gap: 1.5vmin;
+  background: #efe9f7; padding: 1.8vmin; border-radius: 7vmin;
 }
-.sw {
-  width: 8vmin; height: 8vmin; border-radius: 50%;
-  border: .8vmin solid #fff;
-  box-shadow: 0 .4vmin 1vmin rgba(0,0,0,.25);
-  transition: transform .15s;
-}
-.sw.on { transform: scale(1.25); }
-.clear { width: 8vmin; height: 8vmin; font-size: 6vmin; margin-top: .6vmin; }
-
-/* ---------- Música ---------- */
-.g-musica { background: linear-gradient(#fbcfe8, #c4b5fd); }
-.xilo {
-  position: absolute; inset: 6vmin 5vmin 6vmin 16vmin;
-  display: flex; align-items: center; gap: 2vmin;
-}
-.bar {
-  flex: 1; position: relative;
-  border-radius: 3vmin;
-  box-shadow: 0 1.2vmin 0 rgba(0,0,0,.2), inset 0 -2vmin 0 rgba(0,0,0,.12);
-}
-.bar::before, .bar::after {
-  content: ''; position: absolute; left: 50%;
-  width: 3vmin; height: 3vmin; border-radius: 50%;
-  background: rgba(255,255,255,.7);
-  transform: translateX(-50%);
-}
-.bar::before { top: 10%; }
-.bar::after { bottom: 10%; }
-.bar.hit { animation: barhit .3s; }
-@keyframes barhit { 35% { transform: translateY(1.2vmin) scaleX(.92); filter: brightness(1.35); } }
-
-/* ---------- Derruba ---------- */
-.g-derruba { background: linear-gradient(#38bdf8, #bae6fd 75%); }
-.g-derruba canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tinta { width: 8.4vmin; height: 8.4vmin; border-radius: 50%; border: .8vmin solid #fff; box-shadow: 0 .4vmin 1vmin rgba(0,0,0,.2); transition: transform .15s; }
+.tinta.on { transform: scale(1.28) translateX(-1.4vmin); }

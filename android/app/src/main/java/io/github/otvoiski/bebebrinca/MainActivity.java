@@ -6,7 +6,6 @@ import android.app.ActivityManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -15,8 +14,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-
-import java.util.Locale;
 
 /**
  * Mostra as brincadeiras em tela cheia e prende o tablet nelas.
@@ -38,8 +35,6 @@ public class MainActivity extends Activity {
     };
 
     private WebView web;
-    private TextToSpeech voz;
-    private volatile boolean vozPronta;
     private boolean pediuTrava;    // já perguntou desde que o app veio para a frente
     private boolean estavaTravado;
 
@@ -48,14 +43,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
-        voz = new TextToSpeech(this, status -> {
-            if (status != TextToSpeech.SUCCESS || voz == null) return;
-            voz.setLanguage(new Locale("pt", "BR"));
-            voz.setSpeechRate(0.85f);
-            voz.setPitch(1.25f);
-            vozPronta = true;
-        });
 
         web = new WebView(this);
         WebSettings ajustes = web.getSettings();
@@ -96,14 +83,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         handler.removeCallbacks(vigia);
-        voz.stop();
         web.onPause();
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
-        voz.shutdown();
         web.destroy();
         super.onDestroy();
     }
@@ -168,16 +153,6 @@ public class MainActivity extends Activity {
 
     /** O que o app.js enxerga como window.Tablet. */
     private class Ponte {
-        @JavascriptInterface
-        public void falar(String texto) {
-            if (vozPronta) voz.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "fala");
-        }
-
-        @JavascriptInterface
-        public void calar() {
-            if (vozPronta) voz.stop();
-        }
-
         @JavascriptInterface
         public void sair() {
             runOnUiThread(MainActivity.this::sair);

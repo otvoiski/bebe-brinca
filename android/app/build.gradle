@@ -5,7 +5,7 @@ plugins {
 // As brincadeiras são as mesmas do site: copia da raiz do repositório para dentro do app.
 def jogos = tasks.register('copiarJogos', Sync) {
     from(rootDir.parentFile) {
-        include 'index.html', 'app.js', 'style.css', 'lib/**', 'icons/icon-192.png'
+        include 'index.html', 'js/**', 'style.css', 'lib/**', 'icons/icon-192.png'
     }
     into layout.buildDirectory.dir('jogos')
 }
@@ -18,8 +18,8 @@ android {
         applicationId 'io.github.otvoiski.bebebrinca'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
 
     compileOptions {

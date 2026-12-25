@@ -2,13 +2,6 @@
 <!-- Sem permissão de internet de propósito: tudo está dentro do app. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Necessário no Android 11+ para achar a voz do tablet. -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
-    </queries>
-
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
