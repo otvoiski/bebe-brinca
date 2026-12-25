@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/roxo" />
+    <!-- 18dp de borda: a parte visível do ícone adaptativo tem 72 dos 108dp. -->
+    <foreground>
+        <inset android:drawable="@drawable/icone" android:inset="16.7%" />
+    </foreground>
+</adaptive-icon>
